@@ -1,0 +1,101 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- ============================================================ -->
+    <!-- Plugin identity. BepInEx.PluginInfoProps reads these three   -->
+    <!-- BepInExPlugin* properties and source-generates a static      -->
+    <!-- MyPluginInfo class (PLUGIN_GUID / PLUGIN_NAME / PLUGIN_VERSION) -->
+    <!-- consumed by the [BepInPlugin] attribute in Plugin.cs.        -->
+    <!-- ============================================================ -->
+    <AssemblyName>FarmTogether2.QoLMod</AssemblyName>
+    <Product>FarmTogether2.QoLMod</Product>
+    <Version>1.0.0</Version>
+    <BepInExPluginGuid>com.abmcar.farmtogether2.qolmod</BepInExPluginGuid>
+    <BepInExPluginName>FarmTogether2.QoLMod</BepInExPluginName>
+    <BepInExPluginVersion>$(Version)</BepInExPluginVersion>
+
+    <!-- ============================================================ -->
+    <!-- Build settings for BepInEx 6 IL2CPP.                         -->
+    <!-- BepInEx 6 IL2CPP hosts a .NET 6 CoreCLR (NOT Mono) and       -->
+    <!-- Il2CppInterop.Runtime targets net6.0, so plugins target      -->
+    <!-- net6.0. The .NET 8 SDK compiles this without the .NET 6 SDK. -->
+    <!-- ============================================================ -->
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>annotations</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json;https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
+
+    <!-- Ship ONLY FarmTogether2.QoLMod.dll (+pdb). Keep BepInEx/Unity/ -->
+    <!-- interop reference DLLs out of the output so we never drop      -->
+    <!-- conflicting copies next to the game's own copies.            -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>portable</DebugType>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+
+    <!-- $(GameDir) and $(BepInExInteropDir) come from               -->
+    <!-- ../Directory.Build.props (override via -p:GameDir=...).      -->
+  </PropertyGroup>
+
+  <!-- ============================================================== -->
+  <!-- NuGet packages (feeds in ../NuGet.config).                     -->
+  <!--  * BepInEx.Unity.IL2CPP -> BasePlugin + transitively pulls     -->
+  <!--    BepInEx.Core, Il2CppInterop.Runtime and HarmonyX (HarmonyLib). -->
+  <!--    Lives ONLY on nuget.bepinex.dev. Pinned to the SAME build    -->
+  <!--    number installed into the game (6.0.0-be.755). To track the  -->
+  <!--    newest BE build instead, set Version="6.0.0-be.*" and bump   -->
+  <!--    scripts/install-bepinex.ps1 to match.                        -->
+  <!--  * BepInEx.PluginInfoProps -> generates MyPluginInfo (nuget.org). -->
+  <!-- ============================================================== -->
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.755" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Keep sibling/nested plugin projects from being compiled into this plugin. -->
+  <ItemGroup>
+    <Compile Remove="AutoSellMod\**\*.cs" />
+  </ItemGroup>
+
+  <!-- ============================================================== -->
+  <!-- Game-specific interop assemblies BepInEx generates on FIRST     -->
+  <!-- LAUNCH into <game>/BepInEx/interop: Il2Cppmscorlib.dll,         -->
+  <!-- Il2CppSystem.*.dll, UnityEngine.*.dll and Assembly-CSharp.dll   -->
+  <!-- (the Il2Cpp-prefixed game types). They don't exist until        -->
+  <!-- BepInEx is installed AND the game has run once, so the glob is   -->
+  <!-- guarded with Exists() - the project still builds beforehand     -->
+  <!-- (you just can't reference game types yet). <Private>false</Private> -->
+  <!-- keeps them out of the plugin output.                            -->
+  <!-- ============================================================== -->
+  <ItemGroup Condition="Exists('$(BepInExInteropDir)')">
+    <Reference Include="$(BepInExInteropDir)/*.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Friendly warning if you build before the interop folder exists. -->
+  <Target Name="WarnNoInterop" BeforeTargets="Build"
+          Condition="!Exists('$(BepInExInteropDir)')">
+    <Message Importance="high"
+             Text="NOTE: '$(BepInExInteropDir)' not found. Install BepInEx and run Farm Together 2 once to generate interop assemblies before referencing game types." />
+  </Target>
+
+  <!-- ============================================================== -->
+  <!-- Auto-deploy: copy the built plugin into                         -->
+  <!-- <game>/BepInEx/plugins/FarmTogether2.QoLMod after every build.  -->
+  <!-- ============================================================== -->
+  <Target Name="CopyToGame" AfterTargets="Build"
+          Condition="'$(GameDir)' != '' And Exists('$(GameDir)')">
+    <PropertyGroup>
+      <PluginInstallDir>$(BepInExPluginsDir)/$(AssemblyName)</PluginInstallDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(PluginInstallDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginInstallDir)" OverwriteReadOnlyFiles="true" SkipUnchangedFiles="false" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).pdb" DestinationFolder="$(PluginInstallDir)"
+          Condition="Exists('$(TargetDir)$(AssemblyName).pdb')" OverwriteReadOnlyFiles="true" />
+    <Message Importance="high" Text="Deployed $(AssemblyName).dll -> $(PluginInstallDir)" />
+  </Target>
+
+</Project>
