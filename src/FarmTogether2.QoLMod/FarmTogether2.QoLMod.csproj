@@ -51,13 +51,13 @@
   <!-- ============================================================== -->
   <ItemGroup>
     <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.755" />
-    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- Keep sibling/nested plugin projects from being compiled into this plugin. -->
-  <ItemGroup>
-    <Compile Remove="AutoSellMod\**\*.cs" />
-  </ItemGroup>
+  <!-- This project lives in its OWN folder (src/QoLMod/), a peer of the sibling mod  -->
+  <!-- folders, so the default **/*.cs glob only sees this mod's own sources — no      -->
+  <!-- <Compile Remove> needed. (Exclusions were required only while this csproj sat   -->
+  <!-- in src/, the parent of the other mod folders, and pulled their sources in.)     -->
 
   <!-- ============================================================== -->
   <!-- Game-specific interop assemblies BepInEx generates on FIRST     -->
@@ -80,22 +80,6 @@
           Condition="!Exists('$(BepInExInteropDir)')">
     <Message Importance="high"
              Text="NOTE: '$(BepInExInteropDir)' not found. Install BepInEx and run Farm Together 2 once to generate interop assemblies before referencing game types." />
-  </Target>
-
-  <!-- ============================================================== -->
-  <!-- Auto-deploy: copy the built plugin into                         -->
-  <!-- <game>/BepInEx/plugins/FarmTogether2.QoLMod after every build.  -->
-  <!-- ============================================================== -->
-  <Target Name="CopyToGame" AfterTargets="Build"
-          Condition="'$(GameDir)' != '' And Exists('$(GameDir)')">
-    <PropertyGroup>
-      <PluginInstallDir>$(BepInExPluginsDir)/$(AssemblyName)</PluginInstallDir>
-    </PropertyGroup>
-    <MakeDir Directories="$(PluginInstallDir)" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginInstallDir)" OverwriteReadOnlyFiles="true" SkipUnchangedFiles="false" />
-    <Copy SourceFiles="$(TargetDir)$(AssemblyName).pdb" DestinationFolder="$(PluginInstallDir)"
-          Condition="Exists('$(TargetDir)$(AssemblyName).pdb')" OverwriteReadOnlyFiles="true" />
-    <Message Importance="high" Text="Deployed $(AssemblyName).dll -> $(PluginInstallDir)" />
   </Target>
 
 </Project>
