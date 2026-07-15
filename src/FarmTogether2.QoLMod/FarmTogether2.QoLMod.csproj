@@ -10,6 +10,7 @@
     <AssemblyName>FarmTogether2.QoLMod</AssemblyName>
     <Product>FarmTogether2.QoLMod</Product>
     <Version>1.0.0</Version>
+    <IsFarmTogether2Plugin>true</IsFarmTogether2Plugin>
     <BepInExPluginGuid>com.abmcar.farmtogether2.qolmod</BepInExPluginGuid>
     <BepInExPluginName>FarmTogether2.QoLMod</BepInExPluginName>
     <BepInExPluginVersion>$(Version)</BepInExPluginVersion>
@@ -25,8 +26,6 @@
     <Nullable>annotations</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json;https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
-
     <!-- Ship ONLY FarmTogether2.QoLMod.dll (+pdb). Keep BepInEx/Unity/ -->
     <!-- interop reference DLLs out of the output so we never drop      -->
     <!-- conflicting copies next to the game's own copies.            -->
@@ -35,12 +34,11 @@
     <DebugType>portable</DebugType>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
 
-    <!-- $(GameDir) and $(BepInExInteropDir) come from               -->
-    <!-- ../Directory.Build.props (override via -p:GameDir=...).      -->
+    <!-- GameDir and BepInExInteropDir are supplied by the generated repository build props. -->
   </PropertyGroup>
 
   <!-- ============================================================== -->
-  <!-- NuGet packages (feeds in ../NuGet.config).                     -->
+  <!-- NuGet packages (feeds in the repository NuGet.config).         -->
   <!--  * BepInEx.Unity.IL2CPP -> BasePlugin + transitively pulls     -->
   <!--    BepInEx.Core, Il2CppInterop.Runtime and HarmonyX (HarmonyLib). -->
   <!--    Lives ONLY on nuget.bepinex.dev. Pinned to the SAME build    -->
@@ -51,6 +49,7 @@
   <!-- ============================================================== -->
   <ItemGroup>
     <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.755" />
+    <PackageReference Include="Samboy063.Cpp2IL.Core" Version="2022.1.0-pre-release.13" PrivateAssets="all" />
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" PrivateAssets="all" />
   </ItemGroup>
 
@@ -69,17 +68,10 @@
   <!-- (you just can't reference game types yet). <Private>false</Private> -->
   <!-- keeps them out of the plugin output.                            -->
   <!-- ============================================================== -->
-  <ItemGroup Condition="Exists('$(BepInExInteropDir)')">
+  <ItemGroup Condition="'$(GameApiMode)' == 'LocalInterop' and Exists('$(BepInExInteropDir)')">
     <Reference Include="$(BepInExInteropDir)/*.dll">
       <Private>false</Private>
     </Reference>
   </ItemGroup>
-
-  <!-- Friendly warning if you build before the interop folder exists. -->
-  <Target Name="WarnNoInterop" BeforeTargets="Build"
-          Condition="!Exists('$(BepInExInteropDir)')">
-    <Message Importance="high"
-             Text="NOTE: '$(BepInExInteropDir)' not found. Install BepInEx and run Farm Together 2 once to generate interop assemblies before referencing game types." />
-  </Target>
 
 </Project>
