@@ -71,30 +71,29 @@ namespace FarmTogether2.QoLMod
         internal const float TractorWorkSpeed_Max = 3.125f;
         internal const float TractorWorkInterval_MinLimit = 0.176f;
         internal const float MovementSpeed_AntiCheatMax = 7.7f;   // vanilla MaxAbsolutePlayerSpeed
-        internal const float MaxMovementSpeedCap_Max = 16.0f;  // KCC gets jittery much above this
-        internal const float AutoInternalSpeedCap_Max = 10.0f;
+        internal const float MaxMovementSpeedCap_Max = 20.0f;  // high values can still make the KCC jitter
+        internal const float AutoInternalSpeedCap_Max = 16.0f;
         internal const float AutoTractorMinimumStopTime = 0.5f;
         internal const float AutoTractorLerpTargetRatio = 3.0f;
-        internal const float AutoInternalSpeedCap_Default = 3.125f;
+        internal const float AutoInternalSpeedCap_Default = 3.75f;
         internal const float AutoInternalWorkIntervalFloor_Default = 0.176f;
 
         // RVAs of two inlined float constants in LocalPlayer.Update's auto-tractor clamp,
         // living in GameAssembly.dll's .rdata (floor at the lower addr, cap at +4). They SHIFT on
-        // every game update — re-find with `python scripts/find-rva.py` (0.176 is globally unique,
-        // so the [0.176|3.125] pair pins both). Updated for the 2026-06-15 build (was
-        // 0x1A49614/0x1A49618; +0x1000 shift). The native patch manager skips stale addresses
-        // after checking module bounds and the expected values.
-        private const int GameAssembly_AutoWorkIntervalFloor_Rva = 0x1A4C624;
-        private const int GameAssembly_AutoSpeedCap_Rva = 0x1A4C628;
+        // every game update — re-find with scripts/find-rva.py. For Steam build 24184988,
+        // 0.176 and the adjacent 3.75 are both unique in the image. The native patch manager
+        // skips stale addresses after checking the exact file hashes, module bounds and values.
+        private const int GameAssembly_AutoWorkIntervalFloor_Rva = 0x1A56604;
+        private const int GameAssembly_AutoSpeedCap_Rva = 0x1A56608;
         // MaxAbsolutePlayerSpeed=7.7 in .rdata, globally unique. Re-find via scripts/find-rva.py after a game update.
-        private const int GameAssembly_MaxAbsoluteSpeed_Rva = 0x1A4BDBC;
+        private const int GameAssembly_MaxAbsoluteSpeed_Rva = 0x1A55DBC;
         private const uint PageExecuteReadWrite = 0x40;
-        private const string ExpectedGameAssemblySha256 = "b2abb55931959cf78bcda22a606359b3344cd952aba05de69df1fd7cbada6e6b";
-        private const string ExpectedGlobalMetadataSha256 = "b80a90c0681d404cec6f015eae9914c671297912ebf0aad7d8e27c68b7801d2d";
+        private const string ExpectedGameAssemblySha256 = "f5a611e417f46c60371d27f999e77bcedee4fc00d6062836c9d6682d52535f29";
+        private const string ExpectedGlobalMetadataSha256 = "ca87d94ee64b8a8a0ceca8f9c99b9e2226afc97bbc760a14461b673067df3320";
 
         // Hotkey adjust range. Upper bound is generous now that the cap is opt-in.
         internal const float MinMultiplier = 1.0f;
-        internal const float MaxMultiplier = 10.0f;
+        internal const float MaxMultiplier = 20.0f;
 
         private readonly Harmony _harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
         private HotkeyBehaviour? _hotkeyBehaviour;
@@ -184,7 +183,8 @@ namespace FarmTogether2.QoLMod
                     "Boost tractor movement by scaling the character controller's tractor walking speed. " +
                     "This avoids the unsafe low-level velocity hook.");
                 EnableManualPhysicalMovementBoost = Config.Bind("Tractor", "EnableManualPhysicalMovementBoost", false,
-                    "Experimental: boost manual tractor's actual movement velocity. Leave false if movement gets stuck.");
+                    "Experimental: boost manual tractor's actual movement velocity. The low-level hook is only " +
+                    "registered at startup, so changing this setting requires a game restart. Leave false if movement gets stuck.");
                 ManualPhysicalSpeedCap = Config.Bind("Tractor", "ManualPhysicalSpeedCap", 10.0f,
                     "Maximum actual horizontal speed for manually driven tractor. Values above 0 apply a cap; " +
                     "set 0 for no additional physical speed cap. Disable EnableManualPhysicalMovementBoost to use only WalkingSpeed scaling.");
@@ -192,8 +192,8 @@ namespace FarmTogether2.QoLMod
                     "Boost auto-tractor movement by scaling LocalPlayer autoTractorSpeed properties. " +
                     "This is separate because auto mode does not use normal tractor WalkingSpeed.");
                 EnableAutoPhysicalMovementBoost = Config.Bind("Tractor", "EnableAutoPhysicalMovementBoost", false,
-                    "Boost the actual auto-tractor physics velocity with a separate safety cap. " +
-                    "Turn this off if auto tractor stops moving.");
+                    "After LocalPlayer.Update, actively scale the auto tractor's actual OverrideVelocity with an optional cap. " +
+                    "This uses the existing LocalPlayer callback and does not patch ref-vector or global KCC callbacks.");
                 AutoPhysicalSpeedCap = Config.Bind("Tractor", "AutoPhysicalSpeedCap", 5.5f,
                     "Maximum horizontal physics speed for auto tractor. Higher is faster but can overshoot targets and get stuck.");
                 EnableAutoInternalClampPatch = Config.Bind("Tractor", "EnableAutoInternalClampPatch", true,
@@ -201,7 +201,8 @@ namespace FarmTogether2.QoLMod
                     "This is the preferred auto-mode speed path; it does not touch the physics controller.");
                 AutoInternalSpeedCap = Config.Bind("Tractor", "AutoInternalSpeedCap", MovementSpeed_AntiCheatMax,
                     "Replacement for LocalPlayer.Update's hardcoded auto-tractor speed cap (vanilla 3.125). " +
-                    "7.7 is the conservative movement limit; higher can overshoot turns/tiles.");
+                    $"7.7 is the conservative movement limit; values up to {AutoInternalSpeedCap_Max} are accepted, " +
+                    "but higher values can overshoot turns/tiles.");
                 AutoInternalWorkIntervalFloor = Config.Bind("Tractor", "AutoInternalWorkIntervalFloor", 0.02f,
                     "Replacement for LocalPlayer.Update's hardcoded auto-tractor work interval floor (vanilla 0.176).");
                 EnableAutoStopBoost = Config.Bind("Experimental", "EnableAutoStopBoost", false,
@@ -212,13 +213,7 @@ namespace FarmTogether2.QoLMod
                 AutoTractorMultiplier.Value = ClampMultiplier(AutoTractorMultiplier.Value);
                 MaxMovementSpeedCap.Value = Clamp(MaxMovementSpeedCap.Value, MovementSpeed_AntiCheatMax, MaxMovementSpeedCap_Max);
 
-                if (!TryVerifyRuntimeCompatibility())
-                {
-                    Log.LogError($"Plugin {MyPluginInfo.PLUGIN_NAME} remains inactive because runtime compatibility verification failed.");
-                    if (!TryDeactivateAndCleanup("compatibility rollback"))
-                        Log.LogError("Compatibility rollback was incomplete; the runtime lease remains held.");
-                    return;
-                }
+                PrepareRuntimeCapabilities();
 
                 if (!InstallHarmonyPatchesTransactional())
                 {
@@ -825,21 +820,26 @@ namespace FarmTogether2.QoLMod
             return value;
         }
 
-        private static bool TryVerifyRuntimeCompatibility()
+        private static void PrepareRuntimeCapabilities()
         {
+            _verifiedNativeModule = null;
             try
             {
                 if (!TryFindNativeModule("GameAssembly.dll", out VerifiedNativeModule module, out string moduleFailure))
                 {
-                    Log.LogError("[compatibility] " + moduleFailure);
-                    return false;
+                    Log.LogWarning(
+                        "[compatibility] Native RVA patches are unavailable: " + moduleFailure +
+                        ". Managed features will continue.");
+                    return;
                 }
 
                 string? gameRoot = Path.GetDirectoryName(module.FilePath);
                 if (string.IsNullOrEmpty(gameRoot))
                 {
-                    Log.LogError("[compatibility] Could not determine the game root from GameAssembly.dll.");
-                    return false;
+                    Log.LogWarning(
+                        "[compatibility] Native RVA patches are unavailable because the game root could not be determined. " +
+                        "Managed features will continue.");
+                    return;
                 }
 
                 string metadataPath = Path.Combine(
@@ -856,19 +856,21 @@ namespace FarmTogether2.QoLMod
                     ExpectedGlobalMetadataSha256);
                 if (!result.Compatible)
                 {
-                    Log.LogError("[compatibility] " + result.Message);
-                    return false;
+                    Log.LogWarning(
+                        "[compatibility] Native RVA patches are unavailable: " + result.Message +
+                        ". Managed features will continue.");
+                    return;
                 }
 
                 _verifiedNativeModule = module;
                 Log.LogInfo("[compatibility] " + result.Message);
-                return true;
             }
             catch (Exception error)
             {
                 _verifiedNativeModule = null;
-                Log.LogError("[compatibility] Runtime verification failed: " + error);
-                return false;
+                Log.LogWarning(
+                    "[compatibility] Native RVA patches are unavailable because runtime verification failed: " +
+                    error.GetType().Name + ": " + error.Message + ". Managed features will continue.");
             }
         }
 
@@ -1100,23 +1102,26 @@ namespace FarmTogether2.QoLMod
 
         private static bool TryResolveHarmonyPatches(out List<ResolvedHarmonyPatch> resolved)
         {
-            var specs = new[]
+            var specs = new List<HarmonyPatchSpec>
             {
                 new HarmonyPatchSpec(typeof(LocalPlayer), "Update", typeof(LocalPlayerStateCache_Patch), null, nameof(LocalPlayerStateCache_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(GameGlobals.Game), "TractorWorkSpeed", typeof(TractorWorkSpeed_Patch), null, nameof(TractorWorkSpeed_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(GameGlobals.Game), "TractorWorkInterval", typeof(TractorWorkInterval_Patch), null, nameof(TractorWorkInterval_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(Player), "CheckWorkThrottle", typeof(WorkThrottle_Patch), null, nameof(WorkThrottle_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(LocalPlayer), "updateCharacterControllerParameters", typeof(CharacterControllerSpeed_Patch), null, nameof(CharacterControllerSpeed_Patch.Postfix)),
-                new HarmonyPatchSpec(typeof(MilkCharacterController), "updateMovement", typeof(ManualMovementVelocity_Patch), null, nameof(ManualMovementVelocity_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(LocalPlayer), "Update", typeof(AutoTractorMovement_Patch), nameof(AutoTractorMovement_Patch.Prefix), nameof(AutoTractorMovement_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(LocalPlayer), "Update", typeof(AutoTractorDiagnostics_Patch), null, nameof(AutoTractorDiagnostics_Patch.Postfix)),
-                new HarmonyPatchSpec(typeof(MilkCharacterController), "KinematicCharacterController_ICharacterController_UpdateVelocity", typeof(AutoKccVelocity_Patch), null, nameof(AutoKccVelocity_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(LocalPlayer), "StartAutoTractor", typeof(AutoTractorStart_Patch), null, nameof(AutoTractorStart_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(LocalPlayer), "DidPerformWork", typeof(AutoTractorDidPerformWork_Patch), null, nameof(AutoTractorDidPerformWork_Patch.Postfix)),
                 new HarmonyPatchSpec(typeof(LocalPlayer), "ReDoAutoTractor", typeof(AutoTractorRedo_Patch), null, nameof(AutoTractorRedo_Patch.Postfix))
             };
 
-            resolved = new List<ResolvedHarmonyPatch>(specs.Length);
+            if (EnableManualPhysicalMovementBoost.Value)
+            {
+                specs.Add(new HarmonyPatchSpec(typeof(MilkCharacterController), "updateMovement", typeof(ManualMovementVelocity_Patch), null, nameof(ManualMovementVelocity_Patch.Postfix)));
+            }
+
+            resolved = new List<ResolvedHarmonyPatch>(specs.Count);
             foreach (HarmonyPatchSpec spec in specs)
             {
                 MethodInfo? target = FindMethod(spec.TargetType, spec.TargetName);
@@ -1533,19 +1538,9 @@ namespace FarmTogether2.QoLMod
             }
         }
 
-        internal static void BoostAutoTractorOverrideVelocity(MilkCharacterController controller, ref Vector3 velocity)
+        internal static void ApplyAutoTractorOverrideVelocity(LocalPlayer player)
         {
-            BoostAutoTractorVelocityVector(controller, ref velocity, "OverrideVelocity", "[auto-velocity]");
-        }
-
-        internal static void BoostAutoTractorKccVelocity(MilkCharacterController controller, ref Vector3 velocity)
-        {
-            BoostAutoTractorVelocityVector(controller, ref velocity, "UpdateVelocity", "[auto-kcc]");
-        }
-
-        private static void BoostAutoTractorVelocityVector(MilkCharacterController controller, ref Vector3 velocity, string source, string logPrefix)
-        {
-            if (controller == null ||
+            if (player == null || player.IsRemote || player.State != Player.PlayerState.AutoTractor ||
                 !RuntimeFeaturePolicy.ShouldApplyAutoPhysicalBoost(
                     Enabled.Value,
                     EnableAutoMovementBoost.Value,
@@ -1554,19 +1549,34 @@ namespace FarmTogether2.QoLMod
 
             try
             {
-                Player player = controller.GetComponentInParent<Player>();
-                if (player == null || player.IsRemote || player.State != Player.PlayerState.AutoTractor) return;
+                MilkCharacterController controller = player.Controller;
+                if (controller == null) return;
 
                 float multiplier = AutoMultiplier();
                 if (multiplier <= 1.0f) return;
 
-                if (!RespectAntiCheatCap.Value && player is LocalPlayer localPlayer)
-                    TryOwnLimitTractorSpeedDisabled(localPlayer);
+                if (!RespectAntiCheatCap.Value)
+                    TryOwnLimitTractorSpeedDisabled(player);
 
+                Vector3 velocity = controller.OverrideVelocity;
                 float before = new Vector2(velocity.x, velocity.z).magnitude;
                 if (before <= 0.001f) return;
 
                 float desired = before * multiplier;
+                NumericMember speedMember = _autoTractorSpeedMember ??= NumericMember.Resolve(typeof(LocalPlayer), "autoTractorSpeed");
+                if (speedMember.Resolved)
+                {
+                    float fieldSpeed = Math.Abs(speedMember.GetFloat(player));
+                    if (fieldSpeed > 0.001f)
+                    {
+                        // The field fallback already multiplies this value. With the native clamp
+                        // active the fallback is intentionally disabled, so multiply it here.
+                        desired = _autoInternalClampPatchActive
+                            ? fieldSpeed * multiplier
+                            : fieldSpeed;
+                    }
+                }
+
                 float cap = Math.Max(0f, AutoPhysicalSpeedCap.Value);
                 if (RespectAntiCheatCap.Value)
                     desired = Math.Min(desired, MovementSpeed_AntiCheatMax);
@@ -1578,17 +1588,20 @@ namespace FarmTogether2.QoLMod
                 float scale = desired / before;
                 velocity.x *= scale;
                 velocity.z *= scale;
-                float after = new Vector2(velocity.x, velocity.z).magnitude;
+                controller.OverrideVelocity = velocity;
+
+                Vector3 applied = controller.OverrideVelocity;
+                float after = new Vector2(applied.x, applied.z).magnitude;
 
                 if (DebugLog.Value && before > 0.001f && Time.realtimeSinceStartup - _lastAutoVelocityDebugLog > 1f)
                 {
                     _lastAutoVelocityDebugLog = Time.realtimeSinceStartup;
-                    Log.LogInfo($"{logPrefix} {source} {before:F2} -> {after:F2}");
+                    Log.LogInfo($"[auto-override] {before:F2} -> {after:F2} (requested {desired:F2})");
                 }
             }
             catch (Exception e)
             {
-                if (DebugLog.Value) Log.LogWarning($"{logPrefix} Could not boost {source}: {e.Message}");
+                if (DebugLog.Value) Log.LogWarning($"[auto-override] Could not apply actual auto speed: {e.Message}");
             }
         }
 
@@ -1735,10 +1748,13 @@ namespace FarmTogether2.QoLMod
                     : speedLerpMember.GetFloat(player);
 
                 Vector3 overrideVelocity = player.Controller == null ? Vector3.zero : player.Controller.OverrideVelocity;
+                Vector3 currentVelocity = player.Controller == null ? Vector3.zero : player.Controller.CurrentVelocity;
                 float horizontal = new Vector2(overrideVelocity.x, overrideVelocity.z).magnitude;
+                float currentHorizontal = new Vector2(currentVelocity.x, currentVelocity.z).magnitude;
 
                 _lastAutoDiagnosticsLog = Time.realtimeSinceStartup;
-                Log.LogInfo($"[auto-diag] speed={speed:F2}, speedLerp={speedLerp:F2}, overrideVelocity={horizontal:F2}, " +
+                Log.LogInfo($"[auto-diag] speed={speed:F2}, speedLerp={speedLerp:F2}, " +
+                            $"overrideVelocity={horizontal:F2}, currentVelocity={currentHorizontal:F2}, " +
                             $"internalCap={AutoInternalSpeedCap.Value:F2}, intervalFloor={AutoInternalWorkIntervalFloor.Value:F3}");
             }
             catch (Exception e)
@@ -1752,7 +1768,7 @@ namespace FarmTogether2.QoLMod
             try
             {
                 if (!DebugLog.Value || player == null || player.IsRemote ||
-                    !player.UsingVehicle || player.State == Player.PlayerState.AutoTractor)
+                    player.State == Player.PlayerState.AutoTractor)
                 {
                     return;
                 }
@@ -1768,7 +1784,8 @@ namespace FarmTogether2.QoLMod
                 float walkHorizontal = new Vector2(walkVelocity.x, walkVelocity.z).magnitude;
 
                 _lastManualDiagnosticsLog = Time.realtimeSinceStartup;
-                Log.LogInfo($"[manual-diag] walking={controller.WalkingSpeed:F2}, " +
+                string mode = player.UsingVehicle ? "manual" : "walk";
+                Log.LogInfo($"[movement-diag] mode={mode}, walking={controller.WalkingSpeed:F2}, " +
                             $"walkVelocity={walkHorizontal:F2}, currentVelocity={currentHorizontal:F2}");
             }
             catch (Exception e)
@@ -2428,42 +2445,11 @@ namespace FarmTogether2.QoLMod
             {
                 if (!Plugin.RuntimeActive) return;
                 Plugin.ApplyAutoTractorMovementBoost(__instance, nameof(Postfix));
+                Plugin.ApplyAutoTractorOverrideVelocity(__instance);
             }
             catch (Exception error)
             {
                 Plugin.SafeLogCallbackFailure(nameof(AutoTractorMovement_Patch) + ".Postfix", error);
-            }
-        }
-    }
-
-    internal static class AutoOverrideVelocity_Patch
-    {
-        internal static void Prefix(MilkCharacterController __instance, ref Vector3 __0)
-        {
-            try
-            {
-                if (!Plugin.RuntimeActive) return;
-                Plugin.BoostAutoTractorOverrideVelocity(__instance, ref __0);
-            }
-            catch (Exception error)
-            {
-                Plugin.SafeLogCallbackFailure(nameof(AutoOverrideVelocity_Patch), error);
-            }
-        }
-    }
-
-    internal static class AutoKccVelocity_Patch
-    {
-        internal static void Postfix(MilkCharacterController __instance, ref Vector3 currentVelocity)
-        {
-            try
-            {
-                if (!Plugin.RuntimeActive) return;
-                Plugin.BoostAutoTractorKccVelocity(__instance, ref currentVelocity);
-            }
-            catch (Exception error)
-            {
-                Plugin.SafeLogCallbackFailure(nameof(AutoKccVelocity_Patch), error);
             }
         }
     }

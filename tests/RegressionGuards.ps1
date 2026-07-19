@@ -63,6 +63,9 @@ if (Compare-Object ($expectedManifestFields | Sort-Object) ($actualManifestField
 
 Assert-Contains $qol 'float\.IsNaN\(value\)' 'QoL Clamp must reject NaN before raw float patching.'
 Assert-Contains $qol 'float\.IsNaN\(v\)' 'QoL ClampMultiplier must reject NaN.'
+Assert-Contains $qol 'MaxMultiplier\s*=\s*20\.0f' 'QoL multiplier ceiling must allow the requested 20x range.'
+Assert-Contains $qol 'MaxMovementSpeedCap_Max\s*=\s*20\.0f' 'QoL configurable movement ceiling must allow values up to 20.'
+Assert-Contains $qol 'AutoInternalSpeedCap_Max\s*=\s*16\.0f' 'QoL auto internal ceiling must allow values up to 16.'
 Assert-Contains $qol '_autoInternalClampPatchActive' 'QoL auto field fallback must depend on actual raw patch success.'
 Assert-Contains $qol 'module\.ModuleMemorySize' 'QoL must capture GameAssembly.dll size before using an RVA.'
 Assert-Contains $qol 'RuntimeFeaturePolicy\.ShouldApplyManualPhysicalBoost' 'QoL manual physical helper must use the tested runtime policy.'
@@ -80,16 +83,17 @@ Assert-Contains $logic 'SharedOwnerTransaction\.TrySetOwner' 'QoL shared throttl
 Assert-Contains $logic 'void RecordReconcileResult\(bool succeeded\)' 'QoL lifecycle must record whether runtime reconciliation succeeded.'
 Assert-Contains $logic 'if \(!_runtimeReconciled\)\s*throw new InvalidOperationException' 'QoL lifecycle must prevent activation before reconciliation succeeds.'
 Assert-Contains $logic 'class PerSourceLogThrottle' 'QoL high-frequency debug logging must use a managed per-source throttle.'
-Assert-Contains $qol 'GameAssembly_AutoWorkIntervalFloor_Rva\s*=\s*0x1A4C624' 'QoL auto work interval floor RVA must match Steam build 23821227.'
-Assert-Contains $qol 'GameAssembly_AutoSpeedCap_Rva\s*=\s*0x1A4C628' 'QoL auto speed cap RVA must match Steam build 23821227.'
-Assert-Contains $qol 'GameAssembly_MaxAbsoluteSpeed_Rva\s*=\s*0x1A4BDBC' 'QoL maximum player speed RVA must match Steam build 23821227.'
+Assert-Contains $qol 'AutoInternalSpeedCap_Default\s*=\s*3\.75f' 'QoL auto speed cap original value must match Steam build 24184988.'
+Assert-Contains $qol 'GameAssembly_AutoWorkIntervalFloor_Rva\s*=\s*0x1A56604' 'QoL auto work interval floor RVA must match Steam build 24184988.'
+Assert-Contains $qol 'GameAssembly_AutoSpeedCap_Rva\s*=\s*0x1A56608' 'QoL auto speed cap RVA must match Steam build 24184988.'
+Assert-Contains $qol 'GameAssembly_MaxAbsoluteSpeed_Rva\s*=\s*0x1A55DBC' 'QoL maximum player speed RVA must match Steam build 24184988.'
 Assert-Contains $qol 'float cap = Math\.Max\(0f, ManualPhysicalSpeedCap\.Value\);\s*if \(RespectAntiCheatCap\.Value\)\s*desired = Math\.Min\(desired, MovementSpeed_AntiCheatMax\);\s*else if \(cap > 0f\)\s*desired = Math\.Min\(desired, cap\);' 'QoL manual physical speed cap must treat zero as no additional cap.'
 Assert-Contains $qol 'set 0 for no additional physical speed cap\. Disable EnableManualPhysicalMovementBoost to use only WalkingSpeed scaling\.' 'QoL ManualPhysicalSpeedCap description must match its implementation.'
 Assert-NotContains $qol 'Set 0 to only use WalkingSpeed scaling\.' 'QoL must not describe a zero ManualPhysicalSpeedCap as disabling physical velocity scaling.'
 
-# Runtime compatibility must fail closed before Harmony or native mutation.
-Assert-Contains $qol 'ExpectedGameAssemblySha256\s*=\s*"b2abb55931959cf78bcda22a606359b3344cd952aba05de69df1fd7cbada6e6b"' 'QoL GameAssembly.dll hash must match the trusted Steam build 23821227 evidence.'
-Assert-Contains $qol 'ExpectedGlobalMetadataSha256\s*=\s*"b80a90c0681d404cec6f015eae9914c671297912ebf0aad7d8e27c68b7801d2d"' 'QoL global-metadata.dat hash must match the trusted Steam build 23821227 evidence.'
+# Native patches stay fingerprint-gated to the currently supported Steam build.
+Assert-Contains $qol 'ExpectedGameAssemblySha256\s*=\s*"f5a611e417f46c60371d27f999e77bcedee4fc00d6062836c9d6682d52535f29"' 'QoL GameAssembly.dll hash must match the trusted Steam build 24184988 evidence.'
+Assert-Contains $qol 'ExpectedGlobalMetadataSha256\s*=\s*"ca87d94ee64b8a8a0ceca8f9c99b9e2226afc97bbc760a14461b673067df3320"' 'QoL global-metadata.dat hash must match the trusted Steam build 24184988 evidence.'
 Assert-Contains $qol 'RuntimeCompatibilityVerifier\.Verify' 'QoL must verify both trusted runtime hashes.'
 $loadMatch = Get-RequiredMatch $qol '(?s)public override void Load\(\)\s*\{(?<body>.*?)\n\s*public override bool Unload' 'Could not isolate the QoL Load method.'
 $loadBody = $loadMatch.Groups['body'].Value
@@ -98,12 +102,14 @@ Assert-Before $loadBody 'RuntimeLease.TryAcquire(this)' '_ownsRuntimeLease = tru
 Assert-Before $loadBody 'RuntimeLease.TryAcquire(this)' 'Log = base.Log;' 'QoL must acquire the process-wide owner lease before replacing static logging state.'
 Assert-Before $loadBody 'RuntimeLease.TryAcquire(this)' 'RuntimeLifecycle.BeginLoad();' 'QoL must acquire the process-wide owner lease before mutating lifecycle state.'
 Assert-Before $loadBody 'RuntimeLease.TryAcquire(this)' 'Config.Bind' 'QoL must acquire the process-wide owner lease before binding static configuration state.'
-Assert-Before $loadBody 'RuntimeLifecycle.BeginLoad();' 'TryVerifyRuntimeCompatibility()' 'QoL must close the runtime callback gate before compatibility checks.'
-Assert-Before $loadBody 'TryVerifyRuntimeCompatibility()' 'InstallHarmonyPatchesTransactional()' 'QoL must verify runtime compatibility before Harmony mutation.'
+Assert-Before $loadBody 'RuntimeLifecycle.BeginLoad();' 'PrepareRuntimeCapabilities()' 'QoL must close the runtime callback gate before preparing runtime capabilities.'
+Assert-Before $loadBody 'PrepareRuntimeCapabilities()' 'InstallHarmonyPatchesTransactional()' 'QoL must decide native capability availability before Harmony mutation.'
 Assert-Before $loadBody 'InstallHarmonyPatchesTransactional()' 'ReconcileRuntimeState("initial load")' 'QoL native reconciliation must happen only after the required Harmony transaction succeeds.'
 Assert-Contains $loadBody 'if \(!ReconcileRuntimeState\("initial load"\)\)' 'QoL initial load must fail closed when runtime reconciliation fails.'
 Assert-Before $loadBody 'ReconcileRuntimeState("initial load")' 'RuntimeLease.TryBeginComponentCreation(this)' 'QoL must reconcile shared state successfully before creating or activating the hotkey component.'
-Assert-Contains $loadBody 'TryDeactivateAndCleanup\("compatibility rollback"\)' 'QoL compatibility rejection must fully clean and release its owner lease.'
+Assert-NotContains $loadBody 'compatibility rollback' 'QoL fingerprint mismatch must not disable managed features.'
+Assert-Contains $qol 'Native RVA patches are unavailable' 'QoL must explicitly mark native patches unavailable on an unverified build.'
+Assert-Contains $qol 'Managed features will continue' 'QoL must continue managed features when native fingerprints do not match.'
 Assert-Contains $loadBody 'TryDeactivateAndCleanup\("Harmony installation rollback"\)' 'QoL Harmony installation failure must fully clean and release its owner lease.'
 Assert-Before $loadBody 'RuntimeLease.TryBeginComponentCreation(this)' 'AddComponent<HotkeyBehaviour>()' 'QoL must open the exact Awake registration window before AddComponent.'
 Assert-Before $loadBody 'AddComponent<HotkeyBehaviour>()' 'RuntimeLease.EndComponentCreation(this)' 'QoL must close the Awake registration window after AddComponent returns or throws.'
@@ -122,19 +128,26 @@ Assert-Contains $installBody 'CountOwnedHarmonyCallbacks' 'QoL transactional Har
 Assert-Contains $installBody 'RemoveOwnedHarmonyPatchesAndVerify\("failed-install cleanup"\)' 'QoL must clean and verify the Harmony owner after a failed transaction.'
 $resolveMatch = Get-RequiredMatch $qol '(?s)private static bool TryResolveHarmonyPatches.*?\{(?<body>.*?)\n\s*private bool RemoveOwnedHarmonyPatchesAndVerify' 'Could not isolate required Harmony patch resolution.'
 $resolveBody = $resolveMatch.Groups['body'].Value
-if ([regex]::Matches($resolveBody, 'new HarmonyPatchSpec\(').Count -ne 12) {
-    throw 'QoL must keep all twelve required Harmony patch specifications in the transaction.'
+if ([regex]::Matches($resolveBody, 'new HarmonyPatchSpec\(').Count -ne 11) {
+    throw 'QoL must keep ten always-on and one manual opt-in Harmony patch specifications in the transaction.'
 }
 Assert-Contains $resolveBody 'typeof\(LocalPlayer\), "Update", typeof\(LocalPlayerStateCache_Patch\)' 'QoL local-player state cache hook must be required, not optional.'
 Assert-Contains $resolveBody 'typeof\(GameGlobals\.Game\), "TractorWorkSpeed", typeof\(TractorWorkSpeed_Patch\)' 'QoL work-speed hook must be required.'
 Assert-Contains $resolveBody 'typeof\(GameGlobals\.Game\), "TractorWorkInterval", typeof\(TractorWorkInterval_Patch\)' 'QoL work-interval hook must be required.'
 Assert-Contains $resolveBody 'typeof\(Player\), "CheckWorkThrottle", typeof\(WorkThrottle_Patch\)' 'QoL throttle hook must be required.'
-Assert-Contains $resolveBody 'typeof\(MilkCharacterController\), "updateMovement", typeof\(ManualMovementVelocity_Patch\)' 'QoL manual physical hook must be required.'
 Assert-Contains $resolveBody 'typeof\(LocalPlayer\), "Update", typeof\(AutoTractorMovement_Patch\)' 'QoL auto-field fallback hook must be required.'
-Assert-Contains $resolveBody 'typeof\(MilkCharacterController\), "KinematicCharacterController_ICharacterController_UpdateVelocity", typeof\(AutoKccVelocity_Patch\)' 'QoL auto physical hook must be required.'
 Assert-Contains $resolveBody 'typeof\(LocalPlayer\), "StartAutoTractor", typeof\(AutoTractorStart_Patch\)' 'QoL auto-stop start hook must be required.'
 Assert-Contains $resolveBody 'typeof\(LocalPlayer\), "DidPerformWork", typeof\(AutoTractorDidPerformWork_Patch\)' 'QoL auto-stop work hook must be required.'
 Assert-Contains $resolveBody 'typeof\(LocalPlayer\), "ReDoAutoTractor", typeof\(AutoTractorRedo_Patch\)' 'QoL auto-stop retry hook must be required.'
+$alwaysOnSpecs = Get-RequiredMatch $resolveBody '(?s)var specs = new List<HarmonyPatchSpec>\s*\{(?<body>.*?)\n\s*\};' 'Could not isolate QoL always-on Harmony specifications.'
+if ([regex]::Matches($alwaysOnSpecs.Groups['body'].Value, 'new HarmonyPatchSpec\(').Count -ne 10) {
+    throw 'QoL must keep exactly ten always-on Harmony patch specifications.'
+}
+Assert-NotContains $alwaysOnSpecs.Groups['body'].Value 'ManualMovementVelocity_Patch|AutoKccVelocity_Patch' 'Disabled low-level ref-velocity hooks must not be registered in the always-on Harmony transaction.'
+Assert-Contains $resolveBody '(?s)if \(EnableManualPhysicalMovementBoost\.Value\)\s*\{\s*specs\.Add\(new HarmonyPatchSpec\(typeof\(MilkCharacterController\), "updateMovement", typeof\(ManualMovementVelocity_Patch\)' 'QoL manual ref-velocity hook must only be registered when its startup opt-in is enabled.'
+Assert-NotContains $resolveBody 'AutoOverrideVelocity_Patch|set_OverrideVelocity|AutoKccVelocity_Patch|KinematicCharacterController_ICharacterController_UpdateVelocity' 'QoL auto movement must not register ref-velocity or unused setter hooks.'
+Assert-Contains $qol '(?s)internal static void Postfix\(LocalPlayer __instance\).*?ApplyAutoTractorMovementBoost\(__instance, nameof\(Postfix\)\);\s*Plugin\.ApplyAutoTractorOverrideVelocity\(__instance\);' 'QoL LocalPlayer.Update postfix must actively write the auto controller OverrideVelocity after game logic runs.'
+Assert-Contains $qol 'desired\s*=\s*_autoInternalClampPatchActive\s*\?\s*fieldSpeed \* multiplier\s*:\s*fieldSpeed;' 'QoL auto OverrideVelocity path must still apply the requested multiplier when the native auto clamp is active.'
 Assert-Contains $qol '_harmony\.UnpatchSelf\(\)' 'QoL Harmony cleanup must remove all callbacks owned by the plugin GUID.'
 Assert-Contains $qol 'Harmony\.GetAllPatchedMethods\(\)' 'QoL Harmony cleanup must verify owner residue globally.'
 Assert-Contains $qol 'patch\.PatchMethod == expected' 'QoL Harmony verification must compare the exact callback MethodInfo.'
@@ -314,7 +327,7 @@ Assert-Contains $managedTests 'CompatibilityFailureRunsCleanupWithoutAComponentB
 Assert-Contains $managedTests 'UnexpectedComponentCannotRegisterOutsideTheCreationWindow' 'Managed tests must reject unexpected components outside the exact creation window.'
 
 Assert-Contains $project '<BepInExPluginGuid>com\.abmcar\.farmtogether2\.qolmod</BepInExPluginGuid>' 'QoL project GUID changed unexpectedly.'
-Assert-Contains $project '<Version>1\.0\.0</Version>' 'QoL project version changed unexpectedly.'
+Assert-Contains $project '<Version>1\.0\.2</Version>' 'QoL project version must be 1.0.2.'
 Assert-NotContains $project '<Target Name="CopyToGame"' 'QoL project must not embed a game deployment target.'
 
 $localText = $qol + "`n" + $logic + "`n" + $project + "`n" + $testProject
@@ -324,10 +337,10 @@ if ($manifest.schemaVersion -ne 1 -or
     $manifest.id -cne 'com.abmcar.farmtogether2.qolmod' -or
     $manifest.displayName -cne 'FarmTogether2.QoLMod' -or
     $manifest.assemblyName -cne 'FarmTogether2.QoLMod' -or
-    $manifest.version -cne '1.0.0' -or
+    $manifest.version -cne '1.0.2' -or
     $manifest.project -cne 'src/FarmTogether2.QoLMod/FarmTogether2.QoLMod.csproj' -or
     $manifest.installReadme -cne 'packaging/README_安装说明.txt' -or
-    $manifest.supportedSteamBuild -cne '23821227') {
+    $manifest.supportedSteamBuild -cne '24184988') {
     throw 'mod.json identity or supported-build metadata mismatch.'
 }
 

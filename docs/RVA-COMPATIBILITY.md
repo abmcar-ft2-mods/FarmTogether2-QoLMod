@@ -1,8 +1,8 @@
 # RVA 兼容说明
 
-`FarmTogether2.QoLMod` 通过三个相对虚拟地址（RVA）修改 `GameAssembly.dll` 中的浮点常量。当前地址只对应以下游戏版本：
+`FarmTogether2.QoLMod` 可通过三个相对虚拟地址（RVA）修改 `GameAssembly.dll` 中的浮点常量。当前地址只对应以下游戏版本：
 
-- Steam build：`23821227`
+- Steam build：`24184988`
 - Unity：`2022.3.62f2`
 - IL2CPP metadata：`v31`
 
@@ -10,18 +10,18 @@
 
 | 文件 | SHA-256 |
 |---|---|
-| `GameAssembly.dll` | `b2abb55931959cf78bcda22a606359b3344cd952aba05de69df1fd7cbada6e6b` |
-| `FarmTogether2_Data/il2cpp_data/Metadata/global-metadata.dat` | `b80a90c0681d404cec6f015eae9914c671297912ebf0aad7d8e27c68b7801d2d` |
+| `GameAssembly.dll` | `f5a611e417f46c60371d27f999e77bcedee4fc00d6062836c9d6682d52535f29` |
+| `FarmTogether2_Data/il2cpp_data/Metadata/global-metadata.dat` | `ca87d94ee64b8a8a0ceca8f9c99b9e2226afc97bbc760a14461b673067df3320` |
 
-文件缺失、读取失败或哈希不符时，插件保持停用：不安装 Harmony callback，不修改原生常量，也不取得共享作业频率状态的所有权。
+文件缺失、读取失败或哈希不符时，仅关闭原生 RVA 补丁。插件的 Harmony callback 与托管功能继续加载，并按能力使用字段级回退，不会向未经验证的地址写入。
 
 ## 已锁定地址
 
 | 用途 | RVA | 原始值 |
 |---|---:|---:|
-| 自动拖拉机作业间隔下限 | `0x1A4C624` | `0.176` |
-| 自动拖拉机速度上限 | `0x1A4C628` | `3.125` |
-| 玩家最大绝对移动速度 | `0x1A4BDBC` | `7.7` |
+| 自动拖拉机作业间隔下限 | `0x1A56604` | `0.176` |
+| 自动拖拉机速度上限 | `0x1A56608` | `3.75` |
+| 玩家最大绝对移动速度 | `0x1A55DBC` | `7.7` |
 
 ## 写入条件
 
