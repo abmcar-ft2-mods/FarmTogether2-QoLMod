@@ -113,6 +113,7 @@ namespace FarmTogether2.QoLMod
         private static NumericMember? _autoTractorStartTimeMember;
         private static NumericMember? _autoTractorSpeedMember;
         private static NumericMember? _autoTractorSpeedLerpMember;
+        private static MethodInfo? _overrideVelocitySetter;
         private static ProcessNativeFloatMemory? _nativeFloatMemory;
         private static NativeFloatPatchSet? _autoInternalClampPatches;
         private static NativeFloatPatchSet? _movementSpeedCapPatch;
@@ -124,6 +125,7 @@ namespace FarmTogether2.QoLMod
         private static VerifiedNativeModule? _verifiedNativeModule;
         private static bool _warnedAutoTractorStartTime;
         private static bool _warnedAutoMovementFields;
+        private static bool _warnedAutoOverrideVelocitySetter;
         private static float _lastAutoMovementDebugLog = -999f;
         private static float _lastAutoVelocityDebugLog = -999f;
         private static float _lastAutoDiagnosticsLog = -999f;
@@ -1588,7 +1590,22 @@ namespace FarmTogether2.QoLMod
                 float scale = desired / before;
                 velocity.x *= scale;
                 velocity.z *= scale;
-                controller.OverrideVelocity = velocity;
+                _overrideVelocitySetter ??= AccessTools.PropertySetter(
+                    typeof(MilkCharacterController),
+                    nameof(MilkCharacterController.OverrideVelocity));
+                if (_overrideVelocitySetter == null)
+                {
+                    if (!_warnedAutoOverrideVelocitySetter)
+                    {
+                        _warnedAutoOverrideVelocitySetter = true;
+                        Log.LogWarning(
+                            "[auto-override] MilkCharacterController.OverrideVelocity setter was not found; " +
+                            "actual auto movement boost is unavailable.");
+                    }
+                    return;
+                }
+
+                _overrideVelocitySetter.Invoke(controller, new object[] { velocity });
 
                 Vector3 applied = controller.OverrideVelocity;
                 float after = new Vector2(applied.x, applied.z).magnitude;
