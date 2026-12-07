@@ -2,7 +2,7 @@
 
 `FarmTogether2.QoLMod` 可通过三个相对虚拟地址（RVA）修改 `GameAssembly.dll` 中的浮点常量。当前地址只对应以下游戏版本：
 
-- Steam build：`24184988`
+- Steam build：`26706497`
 - Unity：`2022.3.62f2`
 - IL2CPP metadata：`v31`
 
@@ -10,8 +10,8 @@
 
 | 文件 | SHA-256 |
 |---|---|
-| `GameAssembly.dll` | `f5a611e417f46c60371d27f999e77bcedee4fc00d6062836c9d6682d52535f29` |
-| `FarmTogether2_Data/il2cpp_data/Metadata/global-metadata.dat` | `ca87d94ee64b8a8a0ceca8f9c99b9e2226afc97bbc760a14461b673067df3320` |
+| `GameAssembly.dll` | `59e12cfc960591d0636584f77d2d3befa14f26a394628a16f8b117f186fa2df5` |
+| `FarmTogether2_Data/il2cpp_data/Metadata/global-metadata.dat` | `74c9138f2a21928f0ebb20eb61fc3ea9bb7b7e5a70867af0e58cbd970294788c` |
 
 文件缺失、读取失败或哈希不符时，仅关闭原生 RVA 补丁。插件的 Harmony callback 与托管功能继续加载，并按能力使用字段级回退，不会向未经验证的地址写入。
 
@@ -19,9 +19,11 @@
 
 | 用途 | RVA | 原始值 |
 |---|---:|---:|
-| 自动拖拉机作业间隔下限 | `0x1A56604` | `0.176` |
-| 自动拖拉机速度上限 | `0x1A56608` | `3.75` |
-| 玩家最大绝对移动速度 | `0x1A55DBC` | `7.7` |
+| 自动拖拉机作业间隔下限 | `0x1B3D694` | `0.176` |
+| 自动拖拉机速度上限 | `0x1B3D698` | `3.75` |
+| 玩家最大绝对移动速度 | `0x1B3CDBC` | `7.7` |
+
+`0.176` 在整个 `GameAssembly.dll` 中只出现一次，位于 `.rdata`。紧随其后的 4 字节是 `3.75`。`3.75` 本身在镜像里还有其他出现，因此速度上限地址只由这个相邻对确定，不按 `3.75` 单独搜索。`7.7` 在整个镜像中只出现一次，同样位于 `.rdata`。旧 build `24184988` 的 RVA 上已经不是这些浮点值。
 
 ## 写入条件
 

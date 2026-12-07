@@ -2,6 +2,12 @@
 
 本文件记录 `FarmTogether2.QoLMod` 的用户可见变化。
 
+## [1.0.3] - 2026-12-07
+
+- 适配 Steam build `26706497`。`GameAssembly.dll` 与 `global-metadata.dat` 指纹已更新。
+- 重新定位三处原生浮点常量：`0.176` 全局唯一，相邻 4 字节为 `3.75`，`7.7` 全局唯一。原生 RVA 补丁对这个指纹重新启用。
+- `TractorWorkInterval` 增加 `isMoving` 参数。按方法名挂钩的托管 postfix 不读取参数，行为不变。
+
 ## [1.0.2] - 2026-07-19
 
 - 关闭手动或自动物理速度增强时，不再注册对应的低层 `ref Vector3` Harmony 钩子，避免禁用功能仍影响角色移动。

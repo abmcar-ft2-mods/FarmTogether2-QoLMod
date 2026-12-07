@@ -1,9 +1,9 @@
-FarmTogether2.QoLMod 1.0.2 安装说明
+FarmTogether2.QoLMod 1.0.3 安装说明
 ===================================
 
 兼容范围
 --------
-托管功能：Steam build 24184988
+托管功能：Steam build 26706497
 Unity 2022.3.62f2
 IL2CPP metadata v31
 
@@ -23,7 +23,7 @@ https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.ht
 BepInEx/plugins/FarmTogether2.QoLMod/FarmTogether2.QoLMod.dll
 
 启动游戏后，在 BepInEx/LogOutput.log 中确认出现：
-Plugin FarmTogether2.QoLMod v1.0.2 is active
+Plugin FarmTogether2.QoLMod v1.0.3 is active
 若日志只有 remains inactive，说明插件没有启用。
 
 不要把 FarmTogether2.GameApi.Ref、ModKit stub、BepInEx interop DLL 或游戏 DLL 复制到 BepInEx/plugins。
@@ -47,7 +47,7 @@ Enabled、RespectAntiCheatCap、BypassWorkThrottle、EnableMovementBoost、Enabl
 ManualPhysicalSpeedCap、EnableAutoMovementBoost、EnableAutoPhysicalMovementBoost、AutoPhysicalSpeedCap、
 EnableAutoInternalClampPatch、AutoInternalSpeedCap、AutoInternalWorkIntervalFloor、EnableAutoStopBoost、MaxMovementSpeedCap。
 
-三处原生浮点补丁已适配 Steam build 24184988；
+三处原生浮点补丁已适配 Steam build 26706497；
 文件缺失、读取失败或哈希不符时只停用原生补丁，Harmony 和托管功能继续加载并使用字段级回退。
 哈希通过后仍会核对 RVA 范围和浮点值。
 任何不是游戏原始值、也不是本插件所持有值的原生常量都会阻止可能叠加的备用路径。插件保留这些外部值，不取得恢复义务；

@@ -18,7 +18,7 @@ using UnityEngine;                     // Input / KeyCode / OnGUI / Time — fro
 // ------------------------------------------------------------------
 // Patches two static methods on GameGlobals.Game (verified from dump/dump.cs):
 //   public static float TractorWorkSpeed(FarmFeatureLevel tractorLevel)              (higher = faster)
-//   public static float TractorWorkInterval(FarmFeatureLevel tractorLevel, bool useLegacy)  (lower = faster)
+//   public static float TractorWorkInterval(FarmFeatureLevel tractorLevel, bool useLegacy, bool isMoving)  (lower = faster)
 //
 // Implementation notes:
 //   * Three independent multipliers — WalkSpeedMultiplier / ManualTractorMultiplier /
@@ -80,16 +80,17 @@ namespace FarmTogether2.QoLMod
 
         // RVAs of two inlined float constants in LocalPlayer.Update's auto-tractor clamp,
         // living in GameAssembly.dll's .rdata (floor at the lower addr, cap at +4). They SHIFT on
-        // every game update — re-find with scripts/find-rva.py. For Steam build 24184988,
-        // 0.176 and the adjacent 3.75 are both unique in the image. The native patch manager
+        // every game update. For Steam build 26706497, 0.176f is unique in the image and the
+        // next four bytes are 3.75f. 3.75f also occurs elsewhere, so the cap address is the
+        // unique adjacent pair, not a search for 3.75f alone. The native patch manager
         // skips stale addresses after checking the exact file hashes, module bounds and values.
-        private const int GameAssembly_AutoWorkIntervalFloor_Rva = 0x1A56604;
-        private const int GameAssembly_AutoSpeedCap_Rva = 0x1A56608;
-        // MaxAbsolutePlayerSpeed=7.7 in .rdata, globally unique. Re-find via scripts/find-rva.py after a game update.
-        private const int GameAssembly_MaxAbsoluteSpeed_Rva = 0x1A55DBC;
+        private const int GameAssembly_AutoWorkIntervalFloor_Rva = 0x1B3D694;
+        private const int GameAssembly_AutoSpeedCap_Rva = 0x1B3D698;
+        // MaxAbsolutePlayerSpeed=7.7 in .rdata, globally unique.
+        private const int GameAssembly_MaxAbsoluteSpeed_Rva = 0x1B3CDBC;
         private const uint PageExecuteReadWrite = 0x40;
-        private const string ExpectedGameAssemblySha256 = "f5a611e417f46c60371d27f999e77bcedee4fc00d6062836c9d6682d52535f29";
-        private const string ExpectedGlobalMetadataSha256 = "ca87d94ee64b8a8a0ceca8f9c99b9e2226afc97bbc760a14461b673067df3320";
+        private const string ExpectedGameAssemblySha256 = "59e12cfc960591d0636584f77d2d3befa14f26a394628a16f8b117f186fa2df5";
+        private const string ExpectedGlobalMetadataSha256 = "74c9138f2a21928f0ebb20eb61fc3ea9bb7b7e5a70867af0e58cbd970294788c";
 
         // Hotkey adjust range. Upper bound is generous now that the cap is opt-in.
         internal const float MinMultiplier = 1.0f;

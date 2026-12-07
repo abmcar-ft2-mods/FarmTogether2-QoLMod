@@ -9,7 +9,7 @@
     <!-- ============================================================ -->
     <AssemblyName>FarmTogether2.QoLMod</AssemblyName>
     <Product>FarmTogether2.QoLMod</Product>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <IsFarmTogether2Plugin>true</IsFarmTogether2Plugin>
     <BepInExPluginGuid>com.abmcar.farmtogether2.qolmod</BepInExPluginGuid>
     <BepInExPluginName>FarmTogether2.QoLMod</BepInExPluginName>
