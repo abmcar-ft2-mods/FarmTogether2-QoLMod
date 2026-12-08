@@ -83,17 +83,17 @@ Assert-Contains $logic 'SharedOwnerTransaction\.TrySetOwner' 'QoL shared throttl
 Assert-Contains $logic 'void RecordReconcileResult\(bool succeeded\)' 'QoL lifecycle must record whether runtime reconciliation succeeded.'
 Assert-Contains $logic 'if \(!_runtimeReconciled\)\s*throw new InvalidOperationException' 'QoL lifecycle must prevent activation before reconciliation succeeds.'
 Assert-Contains $logic 'class PerSourceLogThrottle' 'QoL high-frequency debug logging must use a managed per-source throttle.'
-Assert-Contains $qol 'AutoInternalSpeedCap_Default\s*=\s*3\.75f' 'QoL auto speed cap original value must match Steam build 24184988.'
-Assert-Contains $qol 'GameAssembly_AutoWorkIntervalFloor_Rva\s*=\s*0x1A56604' 'QoL auto work interval floor RVA must match Steam build 24184988.'
-Assert-Contains $qol 'GameAssembly_AutoSpeedCap_Rva\s*=\s*0x1A56608' 'QoL auto speed cap RVA must match Steam build 24184988.'
-Assert-Contains $qol 'GameAssembly_MaxAbsoluteSpeed_Rva\s*=\s*0x1A55DBC' 'QoL maximum player speed RVA must match Steam build 24184988.'
+Assert-Contains $qol 'AutoInternalSpeedCap_Default\s*=\s*3\.75f' 'QoL auto speed cap original value must match Steam build 26706497.'
+Assert-Contains $qol 'GameAssembly_AutoWorkIntervalFloor_Rva\s*=\s*0x1B3D694' 'QoL auto work interval floor RVA must match Steam build 26706497.'
+Assert-Contains $qol 'GameAssembly_AutoSpeedCap_Rva\s*=\s*0x1B3D698' 'QoL auto speed cap RVA must match Steam build 26706497.'
+Assert-Contains $qol 'GameAssembly_MaxAbsoluteSpeed_Rva\s*=\s*0x1B3CDBC' 'QoL maximum player speed RVA must match Steam build 26706497.'
 Assert-Contains $qol 'float cap = Math\.Max\(0f, ManualPhysicalSpeedCap\.Value\);\s*if \(RespectAntiCheatCap\.Value\)\s*desired = Math\.Min\(desired, MovementSpeed_AntiCheatMax\);\s*else if \(cap > 0f\)\s*desired = Math\.Min\(desired, cap\);' 'QoL manual physical speed cap must treat zero as no additional cap.'
 Assert-Contains $qol 'set 0 for no additional physical speed cap\. Disable EnableManualPhysicalMovementBoost to use only WalkingSpeed scaling\.' 'QoL ManualPhysicalSpeedCap description must match its implementation.'
 Assert-NotContains $qol 'Set 0 to only use WalkingSpeed scaling\.' 'QoL must not describe a zero ManualPhysicalSpeedCap as disabling physical velocity scaling.'
 
 # Native patches stay fingerprint-gated to the currently supported Steam build.
-Assert-Contains $qol 'ExpectedGameAssemblySha256\s*=\s*"f5a611e417f46c60371d27f999e77bcedee4fc00d6062836c9d6682d52535f29"' 'QoL GameAssembly.dll hash must match the trusted Steam build 24184988 evidence.'
-Assert-Contains $qol 'ExpectedGlobalMetadataSha256\s*=\s*"ca87d94ee64b8a8a0ceca8f9c99b9e2226afc97bbc760a14461b673067df3320"' 'QoL global-metadata.dat hash must match the trusted Steam build 24184988 evidence.'
+Assert-Contains $qol 'ExpectedGameAssemblySha256\s*=\s*"59e12cfc960591d0636584f77d2d3befa14f26a394628a16f8b117f186fa2df5"' 'QoL GameAssembly.dll hash must match the trusted Steam build 26706497 evidence.'
+Assert-Contains $qol 'ExpectedGlobalMetadataSha256\s*=\s*"74c9138f2a21928f0ebb20eb61fc3ea9bb7b7e5a70867af0e58cbd970294788c"' 'QoL global-metadata.dat hash must match the trusted Steam build 26706497 evidence.'
 Assert-Contains $qol 'RuntimeCompatibilityVerifier\.Verify' 'QoL must verify both trusted runtime hashes.'
 $loadMatch = Get-RequiredMatch $qol '(?s)public override void Load\(\)\s*\{(?<body>.*?)\n\s*public override bool Unload' 'Could not isolate the QoL Load method.'
 $loadBody = $loadMatch.Groups['body'].Value
@@ -330,7 +330,7 @@ Assert-Contains $managedTests 'CompatibilityFailureRunsCleanupWithoutAComponentB
 Assert-Contains $managedTests 'UnexpectedComponentCannotRegisterOutsideTheCreationWindow' 'Managed tests must reject unexpected components outside the exact creation window.'
 
 Assert-Contains $project '<BepInExPluginGuid>com\.abmcar\.farmtogether2\.qolmod</BepInExPluginGuid>' 'QoL project GUID changed unexpectedly.'
-Assert-Contains $project '<Version>1\.0\.2</Version>' 'QoL project version must be 1.0.2.'
+Assert-Contains $project '<Version>1\.0\.3</Version>' 'QoL project version must be 1.0.3.'
 Assert-NotContains $project '<Target Name="CopyToGame"' 'QoL project must not embed a game deployment target.'
 
 $localText = $qol + "`n" + $logic + "`n" + $project + "`n" + $testProject
@@ -340,10 +340,10 @@ if ($manifest.schemaVersion -ne 1 -or
     $manifest.id -cne 'com.abmcar.farmtogether2.qolmod' -or
     $manifest.displayName -cne 'FarmTogether2.QoLMod' -or
     $manifest.assemblyName -cne 'FarmTogether2.QoLMod' -or
-    $manifest.version -cne '1.0.2' -or
+    $manifest.version -cne '1.0.3' -or
     $manifest.project -cne 'src/FarmTogether2.QoLMod/FarmTogether2.QoLMod.csproj' -or
     $manifest.installReadme -cne 'packaging/README_安装说明.txt' -or
-    $manifest.supportedSteamBuild -cne '24184988') {
+    $manifest.supportedSteamBuild -cne '26706497') {
     throw 'mod.json identity or supported-build metadata mismatch.'
 }
 

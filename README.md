@@ -1,16 +1,16 @@
 # FarmTogether2.QoLMod
 
-`FarmTogether2.QoLMod` 是 Farm Together 2 的 BepInEx 6 IL2CPP 插件。源代码版本为 `1.0.2`。插件分别控制步行、手动拖拉机和自动拖拉机的移动速度与作业速度，并提供游戏内快捷键。
+`FarmTogether2.QoLMod` 是 Farm Together 2 的 BepInEx 6 IL2CPP 插件。源代码版本为 `1.0.3`。插件分别控制步行、手动拖拉机和自动拖拉机的移动速度与作业速度，并提供游戏内快捷键。
 
 ## 兼容范围
 
-- 托管功能适配 Steam build：`24184988`
+- 托管功能适配 Steam build：`26706497`
 - Unity：`2022.3.62f2`
 - IL2CPP metadata：`v31`
 - 插件目标框架：`.NET 6`
 - BepInEx：`6.0.0-be.755`，Unity IL2CPP x64 版本
 
-三处原生补丁已按 Steam build `24184988` 的 `GameAssembly.dll` 唯一常量位置适配。启动时会先核对游戏文件指纹；指纹不匹配只会关闭这些 RVA 写入，不会停用整个插件，Harmony 与托管速度功能仍会继续加载。指纹通过后仍会检查 RVA 范围和目标浮点值。具体约束见 [RVA 兼容说明](docs/RVA-COMPATIBILITY.md)。
+三处原生补丁已按 Steam build `26706497` 的 `GameAssembly.dll` 唯一常量位置适配。启动时会先核对游戏文件指纹；指纹不匹配只会关闭这些 RVA 写入，不会停用整个插件，Harmony 与托管速度功能仍会继续加载。指纹通过后仍会检查 RVA 范围和目标浮点值。具体约束见 [RVA 兼容说明](docs/RVA-COMPATIBILITY.md)。
 
 ## 功能
 
@@ -25,7 +25,7 @@
 1. 下载 [BepInEx Unity IL2CPP 6.0.0-be.755 Windows x64 官方构建](https://builds.bepinex.dev/projects/bepinex_be/755/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.755%2B3fab71a.zip)。安装方式以 [BepInEx 官方 Unity IL2CPP 指南](https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.html)为准。
 2. 将 BepInEx 解压到游戏根目录并启动游戏一次，让 BepInEx 完成初始化。
 3. 将 `FarmTogether2.QoLMod.dll` 放入 `BepInEx/plugins/FarmTogether2.QoLMod/`。
-4. 启动游戏，在 `BepInEx/LogOutput.log` 中确认出现 `Plugin FarmTogether2.QoLMod v1.0.2 is active`，以及原生文件匹配 Steam build `24184988` 的兼容日志。
+4. 启动游戏，在 `BepInEx/LogOutput.log` 中确认出现 `Plugin FarmTogether2.QoLMod v1.0.3 is active`，以及原生文件匹配 Steam build `26706497` 的兼容日志。
 
 不要把 `FarmTogether2.GameApi.Ref`、ModKit stub、BepInEx interop DLL 或游戏 DLL 放进插件目录。
 

@@ -3,7 +3,7 @@
   "id": "com.abmcar.farmtogether2.qolmod",
   "displayName": "FarmTogether2.QoLMod",
   "assemblyName": "FarmTogether2.QoLMod",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "project": "src/FarmTogether2.QoLMod/FarmTogether2.QoLMod.csproj",
   "testProjects": [
     "tests/FarmTogether2.QoLMod.Tests/FarmTogether2.QoLMod.Tests.csproj"
@@ -12,5 +12,5 @@
     "tests/RegressionGuards.ps1"
   ],
   "installReadme": "packaging/README_安装说明.txt",
-  "supportedSteamBuild": "24184988"
+  "supportedSteamBuild": "26706497"
 }

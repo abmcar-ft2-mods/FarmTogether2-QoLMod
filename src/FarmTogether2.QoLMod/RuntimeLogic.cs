@@ -49,7 +49,7 @@ namespace FarmTogether2.QoLMod
                     $"global-metadata.dat SHA256 mismatch: expected {expectedMetadataSha256}, found {metadataSha256}.");
             }
 
-            return new RuntimeCompatibilityResult(true, "Native files match Steam build 24184988.");
+            return new RuntimeCompatibilityResult(true, "Native files match Steam build 26706497.");
         }
 
         private static bool MatchesHash(string actual, string expected)
